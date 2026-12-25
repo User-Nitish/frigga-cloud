@@ -1,19 +1,34 @@
 import { SEVERITIES, STATUSES } from '../models/Incident.js';
 
-/**
- * TODO(Code0 - Task 2):
- * Complete request validation for creating/updating incidents:
- * 1. On POST: require non-empty `title` and `service`.
- * 2. If `severity` is provided, verify it is one of SEVERITIES.
- * 3. If `status` is provided, verify it is one of STATUSES.
- * 4. Return 400 JSON `{ message, details }` when validation fails.
- *
- * Right now this passes requests through so basic Mongoose validation handles them,
- * but custom pre-validation gives cleaner error messages before hitting the DB.
- */
 export function validateIncidentPayload(req, res, next) {
-  // Reference SEVERITIES and STATUSES when implementing with Code0
-  void SEVERITIES;
-  void STATUSES;
+  const payload = req.body || {};
+  const details = [];
+
+  if (req.method === 'POST') {
+    for (const field of ['title', 'service']) {
+      if (typeof payload[field] !== 'string' || !payload[field].trim()) {
+        details.push(`${field} is required`);
+      }
+    }
+  }
+
+  if (
+    Object.prototype.hasOwnProperty.call(payload, 'severity') &&
+    !SEVERITIES.includes(payload.severity)
+  ) {
+    details.push(`severity must be one of: ${SEVERITIES.join(', ')}`);
+  }
+
+  if (
+    Object.prototype.hasOwnProperty.call(payload, 'status') &&
+    !STATUSES.includes(payload.status)
+  ) {
+    details.push(`status must be one of: ${STATUSES.join(', ')}`);
+  }
+
+  if (details.length > 0) {
+    return res.status(400).json({ message: 'Validation failed', details });
+  }
+
   next();
 }
