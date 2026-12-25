@@ -81,30 +81,73 @@ export async function deleteIncident(req, res, next) {
   }
 }
 
-/**
- * TODO(Code0 - Task 1):
- * Implement real MongoDB aggregation / queries to return:
- * {
- *   total: number,
- *   open: number,
- *   investigating: number,
- *   resolved: number,
- *   criticalOpen: number,
- *   avgResolutionMins: number
- * }
- * Currently returns placeholder zeros so the UI renders without crashing.
- */
 export async function getIncidentStats(_req, res, next) {
   try {
-    void Incident;
-    res.json({
-      total: 0,
-      open: 0,
-      investigating: 0,
-      resolved: 0,
-      criticalOpen: 0,
-      avgResolutionMins: 0,
-    });
+    const [stats] = await Incident.aggregate([
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          open: { $sum: { $cond: [{ $eq: ['$status', 'open'] }, 1, 0] } },
+          investigating: {
+            $sum: { $cond: [{ $eq: ['$status', 'investigating'] }, 1, 0] },
+          },
+          resolved: { $sum: { $cond: [{ $eq: ['$status', 'resolved'] }, 1, 0] } },
+          criticalOpen: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ['$severity', 'critical'] },
+                    { $ne: ['$status', 'resolved'] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+          avgResolutionMins: {
+            $avg: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ['$status', 'resolved'] },
+                    { $ne: ['$resolvedAt', null] },
+                  ],
+                },
+                { $divide: [{ $subtract: ['$resolvedAt', '$createdAt'] }, 60000] },
+                null,
+              ],
+            },
+          },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          total: 1,
+          open: 1,
+          investigating: 1,
+          resolved: 1,
+          criticalOpen: 1,
+          avgResolutionMins: {
+            $ifNull: [{ $round: ['$avgResolutionMins', 0] }, 0],
+          },
+        },
+      },
+    ]);
+
+    res.json(
+      stats || {
+        total: 0,
+        open: 0,
+        investigating: 0,
+        resolved: 0,
+        criticalOpen: 0,
+        avgResolutionMins: 0,
+      }
+    );
   } catch (err) {
     next(err);
   }
